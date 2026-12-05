@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dispositivos | Integradora Flask</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1f2933;
+      --muted: #52606d;
+      --line: #d9e2ec;
+      --accent: #0b6e4f;
+      --accent-soft: #e3f5ee;
+      --warn: #9a3412;
+      --warn-bg: #fff7ed;
+      --err: #9b1c1c;
+      --err-bg: #fdecec;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header { background: #102a43; color: #fff; padding: 1rem 1.5rem; }
+    header h1 { margin: 0 0 0.25rem; font-size: 1.35rem; }
+    header p { margin: 0; color: #bcccdc; font-size: 0.95rem; }
+    nav { display: flex; gap: 0.75rem; margin-top: 0.85rem; }
+    nav a {
+      color: #fff;
+      text-decoration: none;
+      padding: 0.35rem 0.75rem;
+      border: 1px solid rgba(255,255,255,0.35);
+      border-radius: 4px;
+      font-size: 0.9rem;
+    }
+    nav a.active, nav a:hover { background: rgba(255,255,255,0.12); }
+    main {
+      max-width: 980px;
+      margin: 1.25rem auto 2rem;
+      padding: 0 1rem;
+      display: grid;
+      gap: 1rem;
+    }
+    section {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 1rem 1.1rem;
+    }
+    h2 { margin: 0 0 0.75rem; font-size: 1.1rem; color: var(--accent); }
+    .flash { padding: 0; margin: 0; list-style: none; display: grid; gap: 0.4rem; }
+    .flash li {
+      background: var(--accent-soft);
+      border: 1px solid #9ed5bf;
+      color: #03543f;
+      padding: 0.6rem 1rem;
+      border-radius: 6px;
+    }
+    .flash li.error { background: var(--err-bg); border-color: #f5b5b5; color: var(--err); }
+    .warn {
+      background: var(--warn-bg);
+      border: 1px solid #fdba74;
+      color: var(--warn);
+      padding: 0.75rem 1rem;
+      border-radius: 6px;
+      font-size: 0.92rem;
+    }
+    dl { display: grid; grid-template-columns: 160px 1fr; gap: 0.35rem 0.75rem; margin: 0; }
+    dt { color: var(--muted); font-weight: 600; }
+    dd { margin: 0; }
+    form { display: grid; gap: 0.6rem; max-width: 420px; }
+    form.inline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; max-width: none; margin-bottom: 0.75rem; }
+    label { font-size: 0.9rem; color: var(--muted); }
+    label.check { display: flex; align-items: center; gap: 0.4rem; color: var(--text); }
+    input, select, textarea, button {
+      font: inherit;
+      padding: 0.45rem 0.55rem;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+    }
+    input[type="checkbox"] { padding: 0; }
+    button { background: var(--accent); color: #fff; border: none; cursor: pointer; width: fit-content; }
+    button:hover { filter: brightness(1.05); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 0.45rem 0.35rem; }
+    th { color: var(--muted); font-weight: 600; }
+    tr.dup td { background: var(--warn-bg); }
+    .tag {
+      display: inline-block;
+      padding: 0.05rem 0.4rem;
+      border-radius: 999px;
+      background: #fed7aa;
+      color: var(--warn);
+      font-size: 0.75rem;
+    }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .grid-2 { display: grid; gap: 1rem; }
+    @media (min-width: 800px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+    .table-wrap { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Integradora Flask — Dispositivos y red</h1>
+    <p>Mapeo, inventario, simulación de IP y reportes (sin consola).</p>
+    <nav>
+      <a class="active" href="{{ url_for('vista_dispositivos') }}">Dispositivos</a>
+      <a href="{{ url_for('vista_incidencias') }}">Incidencias</a>
+    </nav>
+  </header>
+
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <ul class="flash">
+          {% for category, message in messages %}
+            <li class="{{ category }}">{{ message }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% endwith %}
+
+    <section>
+      <h2>1. Información del dispositivo local</h2>
+      <p class="muted">Equivale a la opción 1 del menú de consola.</p>
+      <dl>
+        {% for clave, valor in info_red.items() %}
+          <dt>{{ clave }}</dt>
+          <dd>{{ valor }}</dd>
+        {% endfor %}
+      </dl>
+      <form method="post" style="margin-top: 0.85rem;">
+        <input type="hidden" name="accion" value="guardar_dispositivo">
+        <label>Qué datos guardar:</label>
+        {% for grupo in grupos_campos %}
+          <label class="check"><input type="checkbox" name="campos" value="{{ grupo }}" checked> {{ grupo }}</label>
+        {% endfor %}
+        <label class="check"><input type="checkbox" name="campos" value="comando_red" checked> comando_red (ifconfig / ipconfig)</label>
+        <button type="submit">Guardar info en Network_Logs.jsonl</button>
+      </form>
+    </section>
+
+    <div class="grid-2">
+      <section>
+        <h2>2. Escanear / mapear red</h2>
+        <p class="muted">Guarda en Inventario_Red.jsonl solo los hosts que responden.</p>
+        <form method="post">
+          <input type="hidden" name="accion" value="escanear">
+          <label for="rango">Rango de red (CIDR)</label>
+          <input id="rango" name="rango" value="192.168.1.0/24" placeholder="192.168.1.0/24">
+          <label for="cantidad">Cantidad de hosts a probar</label>
+          <input id="cantidad" name="cantidad" type="number" min="1" max="254" value="3">
+          <label class="check">
+            <input type="checkbox" name="ping_real"> Usar ping real (máx. 20 hosts)
+          </label>
+          <div class="warn">Ping real solo en tu red o con autorización del docente. Sin marcar, el escaneo es simulado.</div>
+          <button type="submit">Ejecutar escaneo</button>
+        </form>
+      </section>
+
+      <section>
+        <h2>7. Generar tráfico simulado</h2>
+        <form method="post">
+          <input type="hidden" name="accion" value="simular_trafico">
+          <label for="cantidad_eventos">Cantidad de eventos (1 a 1000)</label>
+          <input id="cantidad_eventos" name="cantidad_eventos" type="number" min="1" max="1000" value="50">
+          <button type="submit">Generar logs</button>
+        </form>
+      </section>
+    </div>
+
+    <section>
+      <h2>Eventos bloqueados</h2>
+      <p class="muted">Eventos con estado BLOQUEADO en Network_Logs.jsonl ({{ total_bloqueados }} en total; se muestran los 10 más recientes).</p>
+      {% if bloqueados %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Fecha</th><th>IP origen</th><th>Destino</th><th>Puerto</th><th>Protocolo</th><th>Bytes</th><th>Latencia</th></tr>
+            </thead>
+            <tbody>
+              {% for ev in bloqueados %}
+                <tr>
+                  <td>{{ ev.get('timestamp', '') }}</td>
+                  <td>{{ ev.get('ip_origen', 'N/D') }}</td>
+                  <td>{{ ev.get('ip_destino', 'N/D') }}</td>
+                  <td>{{ ev.get('puerto_destino', '—') }}</td>
+                  <td>{{ ev.get('protocolo', '—') }}</td>
+                  <td>{{ ev.get('bytes_enviados', '—') }}</td>
+                  <td>{% if ev.get('latencia_ms') is not none %}{{ ev.get('latencia_ms') }} ms{% else %}—{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted">No hay eventos bloqueados. Genera tráfico simulado primero.</p>
+      {% endif %}
+    </section>
+
+    <section>
+      <h2>3. Inventario de dispositivos</h2>
+      <form method="get" class="inline">
+        <label for="buscar_ip">Buscar IP:</label>
+        <input id="buscar_ip" name="buscar_ip" value="{{ buscar_ip }}" placeholder="192.168.1">
+        <button type="submit">Buscar</button>
+        {% if buscar_ip %}<a href="{{ url_for('vista_dispositivos') }}">Limpiar</a>{% endif %}
+      </form>
+
+      {% if inventario.registros %}
+        <p class="muted">
+          Mostrando {{ inventario.total }} host(s), {{ inventario.activos }} activo(s).
+        </p>
+        {% if inventario.ips_duplicadas %}
+          <div class="warn" style="margin-bottom: 0.75rem;">
+            IPs duplicadas en el inventario: {{ inventario.ips_duplicadas | join(', ') }}
+          </div>
+        {% endif %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th>IP</th><th>Hostname</th><th>MAC</th>
+                <th>Puerto</th><th>Latencia</th><th>Estado</th><th>Origen</th><th>Timestamp</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in inventario.registros %}
+                <tr class="{{ 'dup' if item.duplicado else '' }}">
+                  <td>{{ loop.index }}</td>
+                  <td>{{ item.get('ip', 'N/D') }}
+                    {% if item.duplicado %}<span class="tag">duplicada</span>{% endif %}
+                  </td>
+                  <td>{{ item.get('hostname', '—') }}</td>
+                  <td>{{ item.get('mac', '—') }}</td>
+                  <td>{{ item.get('puerto_abierto') or '—' }}</td>
+                  <td>{% if item.get('latencia_ms') is not none %}{{ item.get('latencia_ms') }} ms{% else %}—{% endif %}</td>
+                  <td>{{ item.get('estado', 'N/D') }}</td>
+                  <td>{{ item.get('origen', '—') }}</td>
+                  <td>{{ item.get('timestamp', '') }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted">
+          {% if buscar_ip %}Sin resultados para "{{ buscar_ip }}".{% else %}Inventario vacío. Ejecuta primero el escaneo.{% endif %}
+        </p>
+      {% endif %}
+    </section>
+
+    <section>
+      <h2>4. Configurar IP (simulado)</h2>
+      <div class="warn">
+        <strong>Advertencia:</strong> no cambies la IP real en equipos del laboratorio.
+        Este formulario solo simula el proceso y guarda un registro.
+      </div>
+      <form method="post" style="margin-top: 0.85rem;">
+        <input type="hidden" name="accion" value="configurar_ip">
+        <label for="interfaz">Interfaz</label>
+        <input id="interfaz" name="interfaz" value="Ethernet">
+        <label for="nueva_ip">Nueva IP</label>
+        <input id="nueva_ip" name="nueva_ip" value="192.168.1.50">
+        <label for="mascara">Máscara</label>
+        <input id="mascara" name="mascara" value="255.255.255.0">
+        <label for="gateway">Gateway</label>
+        <input id="gateway" name="gateway" value="192.168.1.1">
+        <button type="submit">Simular cambio de IP</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>6. Reportes</h2>
+      <dl>
+        <dt>Total logs</dt>
+        <dd>{{ reportes.total_logs }}</dd>
+        <dt>Bloqueados</dt>
+        <dd>{{ reportes.bloqueados }}</dd>
+        <dt>Inventario</dt>
+        <dd>{{ reportes.total_inventario }}</dd>
+      </dl>
+
+      <div class="grid-2" style="margin-top: 0.85rem;">
+        <div>
+          <p class="muted">Tipos en Network_Logs:</p>
+          <table>
+            <thead><tr><th>Tipo</th><th>Cantidad</th><th>%</th></tr></thead>
+            <tbody>
+              {% for fila in reportes.tipos_logs %}
+                <tr><td>{{ fila.tipo }}</td><td>{{ fila.cantidad }}</td><td>{{ fila.porcentaje }}%</td></tr>
+              {% else %}
+                <tr><td colspan="3" class="muted">Sin datos aún.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <p class="muted">Tipos en Inventario_Red:</p>
+          <table>
+            <thead><tr><th>Tipo</th><th>Cantidad</th><th>%</th></tr></thead>
+            <tbody>
+              {% for fila in reportes.tipos_inventario %}
+                <tr><td>{{ fila.tipo }}</td><td>{{ fila.cantidad }}</td><td>{{ fila.porcentaje }}%</td></tr>
+              {% else %}
+                <tr><td colspan="3" class="muted">Sin datos aún.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <p class="muted" style="margin-top: 1rem;">Últimos 5 registros de Network_Logs:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th></tr></thead>
+          <tbody>
+            {% for r in reportes.ultimos_logs %}
+              <tr><td>{{ r.timestamp }}</td><td>{{ r.tipo }}</td><td>{{ r.detalle }}</td></tr>
+            {% else %}
+              <tr><td colspan="3" class="muted">Sin datos aún.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <p class="muted" style="margin-top: 1rem;">Últimos 5 registros de Inventario_Red:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Fecha</th><th>Tipo</th><th>Detalle</th></tr></thead>
+          <tbody>
+            {% for r in reportes.ultimos_inventario %}
+              <tr><td>{{ r.timestamp }}</td><td>{{ r.tipo }}</td><td>{{ r.detalle }}</td></tr>
+            {% else %}
+              <tr><td colspan="3" class="muted">Sin datos aún.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <p class="muted" style="margin-top: 1rem;">IPs repetidas en el inventario:</p>
+      {% if reportes.ips_repetidas %}
+        <ul>
+          {% for item in reportes.ips_repetidas %}
+            <li>{{ item.ip }}: {{ item.veces }} veces</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">No hay IPs repetidas.</p>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>

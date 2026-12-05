@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Incidencias | Integradora Flask</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1f2933;
+      --muted: #52606d;
+      --line: #d9e2ec;
+      --accent: #0b6e4f;
+      --accent-soft: #e3f5ee;
+      --err: #9b1c1c;
+      --err-bg: #fdecec;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header { background: #102a43; color: #fff; padding: 1rem 1.5rem; }
+    header h1 { margin: 0 0 0.25rem; font-size: 1.35rem; }
+    header p { margin: 0; color: #bcccdc; font-size: 0.95rem; }
+    nav { display: flex; gap: 0.75rem; margin-top: 0.85rem; }
+    nav a {
+      color: #fff;
+      text-decoration: none;
+      padding: 0.35rem 0.75rem;
+      border: 1px solid rgba(255,255,255,0.35);
+      border-radius: 4px;
+      font-size: 0.9rem;
+    }
+    nav a.active, nav a:hover { background: rgba(255,255,255,0.12); }
+    main {
+      max-width: 900px;
+      margin: 1.25rem auto 2rem;
+      padding: 0 1rem;
+      display: grid;
+      gap: 1rem;
+    }
+    section {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 1rem 1.1rem;
+    }
+    h2 { margin: 0 0 0.75rem; font-size: 1.1rem; color: var(--accent); }
+    .flash { padding: 0; margin: 0; list-style: none; display: grid; gap: 0.4rem; }
+    .flash li {
+      background: var(--accent-soft);
+      border: 1px solid #9ed5bf;
+      color: #03543f;
+      padding: 0.6rem 1rem;
+      border-radius: 6px;
+    }
+    .flash li.error { background: var(--err-bg); border-color: #f5b5b5; color: var(--err); }
+    form { display: grid; gap: 0.6rem; max-width: 520px; }
+    form.inline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; max-width: none; margin-bottom: 0.75rem; }
+    label { font-size: 0.9rem; color: var(--muted); }
+    input, select, textarea, button {
+      font: inherit;
+      padding: 0.45rem 0.55rem;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+    }
+    textarea { min-height: 90px; resize: vertical; }
+    button { background: var(--accent); color: #fff; border: none; cursor: pointer; width: fit-content; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 0.45rem 0.35rem; vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .estado {
+      display: inline-block;
+      padding: 0.1rem 0.45rem;
+      border-radius: 999px;
+      background: #e0fcff;
+      color: #0e7490;
+      font-size: 0.8rem;
+    }
+    .prio-alta { color: #b91c1c; font-weight: 600; }
+    .prio-media { color: #b45309; }
+    .prio-baja { color: #047857; }
+    .table-wrap { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Integradora Flask — Incidencias</h1>
+    <p>Registro y consulta de incidencias de red (vista HTML).</p>
+    <nav>
+      <a href="{{ url_for('vista_dispositivos') }}">Dispositivos</a>
+      <a class="active" href="{{ url_for('vista_incidencias') }}">Incidencias</a>
+    </nav>
+  </header>
+
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <ul class="flash">
+          {% for category, message in messages %}
+            <li class="{{ category }}">{{ message }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% endwith %}
+
+    <section>
+      <h2>Registrar incidencia</h2>
+      <p class="muted">
+        Esta página reemplaza a la plantilla XML de la versión de consola.
+        Completa el formulario; los datos se guardan en Network_Logs.jsonl.
+      </p>
+      <form method="post">
+        <label for="titulo">Título</label>
+        <input id="titulo" name="titulo" required placeholder="Ej. Host sin respuesta">
+
+        <label for="descripcion">Descripción</label>
+        <textarea id="descripcion" name="descripcion" required placeholder="Describe el problema..."></textarea>
+
+        <label for="ip_afectada">IP afectada (opcional)</label>
+        <input id="ip_afectada" name="ip_afectada" placeholder="192.168.1.25">
+
+        <label for="estado">Estado</label>
+        <select id="estado" name="estado">
+          {% for e in estados %}
+            <option value="{{ e }}">{{ e }}</option>
+          {% endfor %}
+        </select>
+
+        <label for="prioridad">Prioridad</label>
+        <select id="prioridad" name="prioridad">
+          {% for p in prioridades %}
+            <option value="{{ p }}" {{ 'selected' if p == 'media' else '' }}>{{ p }}</option>
+          {% endfor %}
+        </select>
+
+        <button type="submit">Guardar incidencia</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>Incidencias registradas</h2>
+
+      <form method="get" class="inline">
+        <label for="filtro_estado">Estado:</label>
+        <select id="filtro_estado" name="estado">
+          <option value="">todos</option>
+          {% for e in estados %}
+            <option value="{{ e }}" {{ 'selected' if e == filtro_estado else '' }}>{{ e }}</option>
+          {% endfor %}
+        </select>
+        <label for="q">Título contiene:</label>
+        <input id="q" name="q" value="{{ palabra }}" placeholder="router">
+        <button type="submit">Filtrar</button>
+        {% if filtro_estado or palabra %}
+          <a href="{{ url_for('vista_incidencias') }}">Limpiar</a>
+        {% endif %}
+      </form>
+
+      {% if incidencias %}
+        <p class="muted">{{ incidencias | length }} incidencia(s).</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Estado</th>
+                <th>Prioridad</th>
+                <th>Título</th>
+                <th>Descripción</th>
+                <th>IP</th>
+                <th>Fecha</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in incidencias %}
+                <tr>
+                  <td>{{ item.get('id', '—') }}</td>
+                  <td><span class="estado">{{ item.get('estado', 'N/D') }}</span></td>
+                  <td class="prio-{{ item.get('prioridad', '') }}">{{ item.get('prioridad', '—') }}</td>
+                  <td>{{ item.get('titulo', '') }}</td>
+                  <td>{{ item.get('descripcion', '') }}</td>
+                  <td>{{ item.get('ip_afectada') or '—' }}</td>
+                  <td>{{ item.get('timestamp', '') }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted">
+          {% if filtro_estado or palabra %}Ninguna incidencia coincide con el filtro.{% else %}No hay incidencias todavía. Registra la primera arriba.{% endif %}
+        </p>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>
